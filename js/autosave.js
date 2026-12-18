@@ -12,9 +12,8 @@ dotclear.ready(() => {
       /** Callbacks **/
       save() {
         // Reset confirm close if necessary
-        if (typeof dotclear.confirmClosePage.getCurrentForms === 'function') {
-          dotclear.confirmClosePage.forms = [];
-          dotclear.confirmClosePage.getCurrentForms();
+        if (typeof dotclear.confirmClosePage.resetForms === 'function') {
+          dotclear.confirmClosePage.resetForms();
         }
         // Display message
         const d = new Date();
