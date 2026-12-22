@@ -11,6 +11,7 @@
  * @copyright Franck Paul contact@open-time.net
  * @copyright GPL-2.0 https://www.gnu.org/licenses/gpl-2.0.html
  */
+
 declare(strict_types=1);
 
 namespace Dotclear\Plugin\autosave;
@@ -74,7 +75,7 @@ class Uninstall
                 // ['delete_global', $ws],     // Delete global preferences
                 // ['delete_all', $ws],        // Delete all preferences
 
-                ['delete_related', 'interface:autosave;'], // Delete specific preference(s)
+                ['delete_related', 'interface:autosave;interface:autosave_delay'], // Delete specific preference(s)
             ],
 
             // Version (module)

@@ -11,6 +11,7 @@
  * @copyright Franck Paul contact@open-time.net
  * @copyright GPL-2.0 https://www.gnu.org/licenses/gpl-2.0.html
  */
+
 declare(strict_types=1);
 
 namespace Dotclear\Plugin\autosave;
@@ -29,34 +30,48 @@ class BackendBehaviors
     public static function jsLoad(): string
     {
         // Get and store user's prefs for plugin options
-        if (App::auth()->prefs()->get('interface')->getBool('autosave', false)) {
-            $delay = App::auth()->prefs()->get('interface')->getInt('autosave_delay', false);
-            if ($delay === 0) {
-                $delay = 30;
-            }
-
-            return
-            App::backend()->page()->jsJson('autosave', [
-                'delay' => $delay * 1000,
-                'msg'   => [
-                    'waiting' => __('Autosave: waiting for first save...'),
-                    'saved'   => __('Autosave: last save at %s'),
-                ],
-            ]) .
-            My::jsLoad('jquery.autosave.js') . "\n" .
-            My::jsLoad('autosave.js') . "\n";
+        $enabled = App::auth()->prefs()->get('interface')->getBool('autosave', false);
+        if (!$enabled) {
+            return '';
         }
 
-        return '';
+        $delay = App::auth()->prefs()->get('interface')->getInt('autosave_delay', false);
+        if ($delay < 5) {
+            $delay = 30;
+        }
+
+        return
+            App::backend()->page()->jsJson('autosave', [
+                'enabled' => true,
+                'delay'   => $delay,
+                'blog'    => App::blog()->id(),
+                'msg'     => [
+                    'waiting'  => __('Autosave: waiting for first save...'),
+                    'saved'    => __('Autosave: last save at %s'),
+                    'saving'   => __('Autosave: saving...'),
+                    'network'  => __('Autosave: network error, changes kept locally and will be retried.'),
+                    'restored' => __('Autosave: local draft restored.'),
+                    'found'    => __('Autosave: unsaved local draft found (%s).'),
+                    'restore'  => __('Restore local version'),
+                    'discard'  => __('Keep server version'),
+                    'conflict' => __('Autosave: local draft conflicts with the current server version. Review before restoring.'),
+                    'expired'  => __('Autosave: session expired, local draft kept.'),
+                    'error'    => __('Autosave: save failed, local draft kept.'),
+                ],
+            ]) .
+            My::jsLoad('autosave.js');
     }
 
     public static function adminBeforeUserOptionsUpdate(): string
     {
         // Get and store user's prefs for plugin options
         try {
-            $delay = isset($_POST['autosave_delay']) && is_numeric($delay = $_POST['autosave_delay']) ? (int) $delay : 0;
-            if ($delay < 1) {
+            $delay = isset($_POST['autosave_delay']) && is_numeric($_POST['autosave_delay']) ? (int) $_POST['autosave_delay'] : 30;
+            if ($delay < 5) {
                 $delay = 30; // seconds
+            }
+            if ($delay > 9999) {
+                $delay = 9999;
             }
 
             App::auth()->prefs()->get('interface')->put('autosave', !empty($_POST['autosave_active']), App::userWorkspace()::WS_BOOL);
@@ -73,6 +88,9 @@ class BackendBehaviors
         // Add fieldset for plugin options
 
         $delay = App::auth()->prefs()->get('interface')->getInt('autosave_delay', false);
+        if ($delay < 5) {
+            $delay = 30;
+        }
 
         echo (new Fieldset('autosave'))
             ->legend((new Legend(__('Autosave'))))
@@ -83,12 +101,12 @@ class BackendBehaviors
                         ->label((new Label(__('Autosave entry during edition'), Label::INSIDE_TEXT_AFTER))),
                 ]),
                 (new Para())->items([
-                    (new Number('autosave_delay', 0, 9_999, $delay))
+                    (new Number('autosave_delay', 5, 9_999, $delay))
                         ->default(30)
                         ->label((new Label(__('Save every (in seconds, default: 30):'), Label::INSIDE_TEXT_BEFORE))),
                 ]),
             ])
-        ->render();
+            ->render();
 
         return '';
     }

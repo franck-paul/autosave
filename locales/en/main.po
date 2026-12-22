@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Dotclear 2 autosave module\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2023-06-02 09:23+0200\n"
+"POT-Creation-Date: 2026-12-22 15:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -27,6 +27,34 @@ msgstr ""
 
 #, php-format
 msgid "Autosave: last save at %s"
+msgstr ""
+
+msgid "Autosave: saving..."
+msgstr ""
+
+msgid "Autosave: network error, changes kept locally and will be retried."
+msgstr ""
+
+msgid "Autosave: local draft restored."
+msgstr ""
+
+#, php-format
+msgid "Autosave: unsaved local draft found (%s)."
+msgstr ""
+
+msgid "Restore local version"
+msgstr ""
+
+msgid "Keep server version"
+msgstr ""
+
+msgid "Autosave: local draft conflicts with the current server version. Review before restoring."
+msgstr ""
+
+msgid "Autosave: session expired, local draft kept."
+msgstr ""
+
+msgid "Autosave: save failed, local draft kept."
 msgstr ""
 
 msgid "Save every (in seconds, default: 30):"

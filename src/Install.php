@@ -11,6 +11,7 @@
  * @copyright Franck Paul contact@open-time.net
  * @copyright GPL-2.0 https://www.gnu.org/licenses/gpl-2.0.html
  */
+
 declare(strict_types=1);
 
 namespace Dotclear\Plugin\autosave;
@@ -36,9 +37,10 @@ class Install
 
         try {
             // Default user settings
-            if (!App::auth()->prefs()->get('interface')->prefExists('autosave')) {
-                App::auth()->prefs()->get('interface')->put('autosave', true, App::userWorkspace()::WS_BOOL);
-            }
+            $prefs = App::auth()->prefs()->get('interface');
+
+            $prefs->put('autosave', true, App::userWorkspace()::WS_BOOL, 'Activated', false, true);
+            $prefs->put('autosave_delay', 30, App::userWorkspace()::WS_INT, 'Save interval in seconds', false, true);
         } catch (Exception $exception) {
             App::error()->add($exception->getMessage());
         }

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Dotclear 2 autosave module\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2023-06-02 09:23+0200\n"
+"POT-Creation-Date: 2026-12-22 15:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,30 +16,62 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: ../git-plugins/autosave/_admin.php:18 ../git-plugins/autosave/_admin.php:64
-#: ../git-plugins/autosave/src/Backend.php:27
-#: ../git-plugins/autosave/src/BackendBehaviors.php:72
+#: ../git-plugins/autosave/src/Backend.php:29
+#: ../git-plugins/autosave/src/BackendBehaviors.php:96
 msgid "Autosave"
 msgstr ""
 
-#: ../git-plugins/autosave/_admin.php:18 ../git-plugins/autosave/_admin.php:68
-#: ../git-plugins/autosave/src/Backend.php:27
-#: ../git-plugins/autosave/src/BackendBehaviors.php:77
+#: ../git-plugins/autosave/src/Backend.php:30
+#: ../git-plugins/autosave/src/BackendBehaviors.php:101
 msgid "Autosave entry during edition"
 msgstr ""
 
-#: ../git-plugins/autosave/_admin.php:35
-#: ../git-plugins/autosave/src/BackendBehaviors.php:43
+#: ../git-plugins/autosave/src/BackendBehaviors.php:49
 msgid "Autosave: waiting for first save..."
 msgstr ""
 
-#: ../git-plugins/autosave/_admin.php:36
-#: ../git-plugins/autosave/src/BackendBehaviors.php:44
+#: ../git-plugins/autosave/src/BackendBehaviors.php:50
 #, php-format
 msgid "Autosave: last save at %s"
 msgstr ""
 
-#: ../git-plugins/autosave/_admin.php:70
-#: ../git-plugins/autosave/src/BackendBehaviors.php:82
+#: ../git-plugins/autosave/src/BackendBehaviors.php:51
+msgid "Autosave: saving..."
+msgstr ""
+
+#: ../git-plugins/autosave/src/BackendBehaviors.php:52
+msgid "Autosave: network error, changes kept locally and will be retried."
+msgstr ""
+
+#: ../git-plugins/autosave/src/BackendBehaviors.php:53
+msgid "Autosave: local draft restored."
+msgstr ""
+
+#: ../git-plugins/autosave/src/BackendBehaviors.php:54
+#, php-format
+msgid "Autosave: unsaved local draft found (%s)."
+msgstr ""
+
+#: ../git-plugins/autosave/src/BackendBehaviors.php:55
+msgid "Restore local version"
+msgstr ""
+
+#: ../git-plugins/autosave/src/BackendBehaviors.php:56
+msgid "Keep server version"
+msgstr ""
+
+#: ../git-plugins/autosave/src/BackendBehaviors.php:57
+msgid "Autosave: local draft conflicts with the current server version. Review before restoring."
+msgstr ""
+
+#: ../git-plugins/autosave/src/BackendBehaviors.php:58
+msgid "Autosave: session expired, local draft kept."
+msgstr ""
+
+#: ../git-plugins/autosave/src/BackendBehaviors.php:59
+msgid "Autosave: save failed, local draft kept."
+msgstr ""
+
+#: ../git-plugins/autosave/src/BackendBehaviors.php:106
 msgid "Save every (in seconds, default: 30):"
 msgstr ""
