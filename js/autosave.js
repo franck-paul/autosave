@@ -1,7 +1,17 @@
 /*global dotclear */
 'use strict';
 
+/**
+ * Autosaves Dotclear's post and page editor form.
+ *
+ * Existing entries are saved by submitting the regular edit form in the
+ * background. New entries are kept in localStorage only, so autosave cannot
+ * accidentally create duplicate entries. A saved local draft is offered for
+ * explicit restoration when it differs from the form currently loaded.
+ */
 dotclear.ready(() => {
+  // Configuration is normally emitted before this script. Keep an early copy
+  // because Dotclear's data helpers may not be ready by the time they are read.
   const parseConfig = (value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       return null;
@@ -33,9 +43,9 @@ dotclear.ready(() => {
     return null;
   };
 
-  // Capture config early: JSON script tag is emitted just before this script.
   const earlyConfig = readConfigNow();
 
+  // Retry the supported configuration sources if the early read found none.
   const getConfig = () => {
     const early = parseConfig(earlyConfig);
     if (early) {
@@ -81,6 +91,7 @@ dotclear.ready(() => {
       return;
     }
 
+    // This plugin is loaded in the backend, but only operates on the entry form.
     const form = document.getElementById('entry-form');
     if (!(form instanceof HTMLFormElement)) {
       return;
@@ -89,8 +100,14 @@ dotclear.ready(() => {
     const postIdField = form.querySelector('#id');
     const postId =
       postIdField instanceof HTMLInputElement ? postIdField.value.trim() : '';
+    // Creating an entry remotely can produce duplicates; wait for its first
+    // manual save before enabling background submissions.
     const canRemoteSave = postId !== '';
-    const delay = Math.max(5, Number(config.delay || 30)) * 1000;
+    const configuredDelay = Number(config.delay || 30);
+    const delay = Math.max(
+      5,
+      Number.isFinite(configuredDelay) ? configuredDelay : 30,
+    ) * 1000;
     const search = new URLSearchParams(globalThis.location.search);
     const type = String(
       config.type || (search.get('p') === 'pages' ? 'page' : 'post'),
@@ -105,6 +122,8 @@ dotclear.ready(() => {
       postId || 'new',
       globalThis.location.pathname,
     ].join(':');
+    // The pre-save key lets the local-only draft for a new entry be identified
+    // and removed once the entry has an ID.
     const newKey = [
       'dc.autosave',
       blog,
@@ -132,6 +151,9 @@ dotclear.ready(() => {
       config.msg || {},
     );
 
+    // `base` is the canonical snapshot last considered saved. `queued` records
+    // edits made while a remote request is in flight; `applyingDraft` prevents
+    // programmatic restoration from being mistaken for user input.
     const state = {
       timer: null,
       saving: false,
@@ -236,6 +258,8 @@ dotclear.ready(() => {
       };
     })();
 
+    // Storage failures (for example quota or privacy restrictions) must not
+    // prevent the editor from being used. Records are scoped by the key above.
     const storage = {
       read(k) {
         const storageKey = k || key;
@@ -302,6 +326,8 @@ dotclear.ready(() => {
     };
 
     const fieldEntries = () => {
+      // Serialize successful, named controls in a stable order so equivalent
+      // form states produce the same snapshot regardless of DOM field order.
       syncEditors();
       const entries = [];
       const elements = form.querySelectorAll('input, select, textarea');
@@ -351,6 +377,7 @@ dotclear.ready(() => {
     };
 
     const getDraftPayload = () => {
+      // Keep repeated names as arrays (checkbox groups and multiple selects).
       const formData = {};
       for (const [name, value] of fieldEntries()) {
         if (Object.hasOwn(formData, name)) {
@@ -369,7 +396,8 @@ dotclear.ready(() => {
       state.applyingDraft += 1;
       try {
         for (const [name, value] of Object.entries(data)) {
-          if (name === 'xd_check' || name === 'dcc') continue; // keep current session token
+          // Session/CSRF tokens must come from the currently loaded server form.
+          if (name === 'xd_check' || name === 'dcc') continue;
           const values = Array.isArray(value)
             ? value.map(String)
             : [String(value)];
@@ -408,7 +436,8 @@ dotclear.ready(() => {
           }
         }
 
-        // Sync restored content back to rich editors.
+        // Sync restored content back to rich editors; their updates can be
+        // asynchronous, so the guard remains active briefly after setData().
         try {
           const ck = globalThis.CKEDITOR;
           if (ck?.instances) {
@@ -423,7 +452,8 @@ dotclear.ready(() => {
           // ignore
         }
       } finally {
-        // Keep guard active while editors apply async changes.
+        // Keep the guard active while editors apply async changes, then compare
+        // the settled form with the saved baseline.
         globalThis.setTimeout(() => {
           state.applyingDraft = Math.max(0, state.applyingDraft - 1);
           if (state.applyingDraft !== 0 || state.saving || state.queued) {
@@ -455,8 +485,8 @@ dotclear.ready(() => {
         return false;
       }
 
-      // Update only this form's reference snapshot (getCurrentForms() rebuilds
-      // the whole map and can recapture stale intermediate editor state).
+      // Update only this form's reference snapshot: rebuilding the whole map
+      // can recapture stale intermediate editor state in other forms.
       const setSnapshot = () => {
         if (
           page.forms_snapshots instanceof Map &&
@@ -491,6 +521,8 @@ dotclear.ready(() => {
     };
 
     const clearDirtyState = () => {
+      // Clear the local copy only after accepting the current form as the new
+      // baseline, then keep confirm-close's snapshot aligned with editor state.
       state.base = snapshot();
       state.dirty = false;
       clearLocal();
@@ -504,7 +536,8 @@ dotclear.ready(() => {
         ) {
           return;
         }
-        // Content is confirmed saved: accept the current DOM (including editor normalization).
+        // Content is confirmed saved: accept the current DOM, including editor
+        // normalization that may have happened after the server response.
         state.base = snapshot();
         state.dirty = false;
         alignConfirmClose();
@@ -519,6 +552,9 @@ dotclear.ready(() => {
     };
 
     const saveLocal = (pending) => {
+      // `baseHash` distinguishes a local edit based on this server version from
+      // one that may conflict with a newer version; `snapshotHash` detects an
+      // unchanged draft on the next page load.
       const snap = snapshot();
       const record = {
         v: 1,
@@ -559,6 +595,8 @@ dotclear.ready(() => {
       status.set(msg, 'warning');
       actionBar.show();
       actionBar.restore.onclick = () => {
+        // Restoring is an explicit user choice. Preserve the local record until
+        // a remote save succeeds, or keep it as a local-only draft.
         applyDraft(record.form);
         actionBar.hide();
 
@@ -625,6 +663,8 @@ dotclear.ready(() => {
       status.set(messages.saving, 'info');
       let savedOk = false;
 
+      // Submit the same named fields as the editor form and retain its current
+      // session tokens; do not serialize the draft's stale token values.
       const body = new FormData();
       for (const [name, value] of fieldEntries()) {
         body.append(name, value);
@@ -644,6 +684,9 @@ dotclear.ready(() => {
         });
 
         const text = await response.text();
+        // The edit endpoint returns rendered HTML rather than a dedicated
+        // autosave response. Detect authentication redirects and rendered
+        // error pages before treating the submission as successful.
         const redirectedToAuth =
           /process=Auth|\/admin\/auth|name=["']user_pwd["']/.test(
             response.url,
@@ -672,8 +715,15 @@ dotclear.ready(() => {
         }
 
         state.base = snap;
-        state.dirty = false;
-        clearLocal();
+        // Rich editors do not always emit form-level input/change events. Check
+        // again after the request so edits made in flight are not marked saved.
+        state.dirty = snapshot() !== snap;
+        if (state.dirty) {
+          saveLocal(true);
+          state.queued = true;
+        } else {
+          clearLocal();
+        }
         if (postId) clearLocal(newKey);
         savedOk = true;
         status.set(format(messages.saved, nowText()), 'success');
@@ -716,6 +766,8 @@ dotclear.ready(() => {
       const current = snapshot();
       state.dirty = current !== state.base;
       if (state.dirty) {
+        // Persist each observed edit locally; remote work is deferred to the
+        // timer, except when an earlier request must be followed by a save.
         saveLocal(isOffline() || state.saving);
         if (!canRemoteSave) {
           status.set(messages.waiting, 'info');
@@ -731,7 +783,8 @@ dotclear.ready(() => {
       }
     };
 
-    // Initial state
+    // Establish the server-rendered form as the baseline before looking for a
+    // local draft. A saved ID also makes any pre-save draft obsolete.
     state.base = snapshot();
     if (postId) {
       // A real post id means old "new entry" draft is irrelevant.
@@ -789,7 +842,8 @@ dotclear.ready(() => {
       return;
     }
 
-    // If there is a pending draft matching current base, try now.
+    // Retry a pending local save immediately only when it was based on the
+    // exact form version currently loaded from the server.
     if (
       existing?.pending &&
       String(existing.postId || '') === postId &&

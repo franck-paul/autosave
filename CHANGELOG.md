@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.1 — 2026-12-22
+
+- Added some documentation, JS code review
+
 ## 7.0 — 2026-12-22
 
 - Added local storage (localStorage) with server/local conflict handling
