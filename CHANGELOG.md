@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.0 — 2026-12-22
+
+- Added local storage (localStorage) with server/local conflict handling
+
 ## 6.1 — 2026-11-07
 
 - Enforces some verification before registering module
