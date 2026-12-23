@@ -19,9 +19,9 @@ if (isset($this) && is_object($this) && method_exists($this, 'registerModule') &
         'Autosave',
         'Autosave entry during edition',
         'Alain Vagner, Franck Paul',
-        '7.1',
+        '7.2',
         [
-            'date'        => '2026-12-22T22:07:09+0100',
+            'date'        => '2026-12-23T07:38:40+0100',
             'requires'    => [['core', '2.41']],
             'permissions' => 'My',
             'type'        => 'plugin',
