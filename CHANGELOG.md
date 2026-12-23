@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.3 — 2026-12-23
+
+- Cope with HTML editors which provide two modes (wysiwyg and source)
+
 ## 7.2 — 2026-12-23
 
 - Independently manages local storage of drafts and backups to the server
