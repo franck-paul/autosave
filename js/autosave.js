@@ -322,6 +322,7 @@ dotclear.ready(() => {
       if (state.applyingDraft > 0) {
         return;
       }
+      dotclear?.syncLegacyPostEditors?.();
       try {
         const ck = globalThis.CKEDITOR;
         if (ck?.instances) {
@@ -527,6 +528,28 @@ dotclear.ready(() => {
         typeof page.hasUnsavedChanges !== 'function' ||
         !page.hasUnsavedChanges()
       );
+    };
+
+    const resetSavedEditors = () => {
+      const ck = globalThis.CKEDITOR;
+      if (!ck?.instances) {
+        return;
+      }
+      for (const instName of Object.keys(ck.instances)) {
+        const editor = ck.instances[instName];
+        const element = editor?.element?.$;
+        if (
+          element instanceof HTMLElement &&
+          form.contains(element) &&
+          typeof editor.resetDirty === 'function'
+        ) {
+          try {
+            editor.resetDirty();
+          } catch (error) {
+            console.error('Autosave could not reset CKEditor dirty state.', error);
+          }
+        }
+      }
     };
 
     const clearDirtyState = () => {
@@ -756,6 +779,7 @@ dotclear.ready(() => {
           state.queued = true;
         } else {
           clearLocal();
+          resetSavedEditors();
         }
         if (postId) clearLocal(newKey);
         savedOk = true;
@@ -855,6 +879,32 @@ dotclear.ready(() => {
     form.addEventListener('input', onChange);
     form.addEventListener('change', onChange);
 
+    const boundEditors = new WeakSet();
+    const bindEditorChanges = (editor) => {
+      const element = editor?.element?.$;
+      if (
+        !editor ||
+        boundEditors.has(editor) ||
+        !(element instanceof HTMLElement) ||
+        !form.contains(element) ||
+        typeof editor.on !== 'function'
+      ) {
+        return;
+      }
+      boundEditors.add(editor);
+      editor.on('change', onChange);
+    };
+
+    const ck = globalThis.CKEDITOR;
+    if (ck) {
+      for (const instName of Object.keys(ck.instances || {})) {
+        bindEditorChanges(ck.instances[instName]);
+      }
+      ck.on?.('instanceReady', (event) => {
+        bindEditorChanges(event.editor);
+      });
+    }
+
     globalThis.addEventListener('online', () => {
       if (canRemoteSave && state.dirty) {
         const snap = snapshot();
@@ -866,11 +916,8 @@ dotclear.ready(() => {
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        const snap = snapshot();
-        if (snap !== state.base) {
-          saveLocal(canRemoteSave && (isOffline() || state.saving));
-        }
+      if (document.visibilityState === 'hidden' && state.dirty) {
+        saveLocal(canRemoteSave && (isOffline() || state.saving));
       }
     });
 
