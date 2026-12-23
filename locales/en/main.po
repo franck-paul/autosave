@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Dotclear 2 autosave module\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 15:45+0100\n"
+"POT-Creation-Date: 2026-12-23 07:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -32,7 +32,13 @@ msgstr ""
 msgid "Autosave: saving..."
 msgstr ""
 
+msgid "Autosave: local draft saved in this browser."
+msgstr ""
+
 msgid "Autosave: network error, changes kept locally and will be retried."
+msgstr ""
+
+msgid "Autosave: network error; changes will be retried."
 msgstr ""
 
 msgid "Autosave: local draft restored."
@@ -54,8 +60,23 @@ msgstr ""
 msgid "Autosave: session expired, local draft kept."
 msgstr ""
 
+msgid "Autosave: session expired; changes are not stored locally."
+msgstr ""
+
 msgid "Autosave: save failed, local draft kept."
 msgstr ""
 
+msgid "Autosave: save failed; changes are not stored locally."
+msgstr ""
+
+msgid "Save local draft in this browser while editing"
+msgstr ""
+
+msgid "Automatically save changes to the server"
+msgstr ""
+
 msgid "Save every (in seconds, default: 30):"
+msgstr ""
+
+msgid "This interval is used only for saving to the server; drafts saved locally are saved continuously."
 msgstr ""

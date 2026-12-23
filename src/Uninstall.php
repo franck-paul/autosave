@@ -75,7 +75,7 @@ class Uninstall
                 // ['delete_global', $ws],     // Delete global preferences
                 // ['delete_all', $ws],        // Delete all preferences
 
-                ['delete_related', 'interface:autosave;interface:autosave_delay'], // Delete specific preference(s)
+                ['delete_related', 'interface:autosave;interface:autosave_remote;interface:autosave_delay'], // Delete specific preference(s)
             ],
 
             // Version (module)

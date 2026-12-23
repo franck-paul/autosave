@@ -21,6 +21,7 @@ use Dotclear\Helper\Html\Form\Checkbox;
 use Dotclear\Helper\Html\Form\Fieldset;
 use Dotclear\Helper\Html\Form\Label;
 use Dotclear\Helper\Html\Form\Legend;
+use Dotclear\Helper\Html\Form\Note;
 use Dotclear\Helper\Html\Form\Number;
 use Dotclear\Helper\Html\Form\Para;
 use Exception;
@@ -30,12 +31,16 @@ class BackendBehaviors
     public static function jsLoad(): string
     {
         // Get and store user's prefs for plugin options
-        $enabled = App::auth()->prefs()->get('interface')->getBool('autosave', false);
-        if (!$enabled) {
+        $prefs        = App::auth()->prefs()->get('interface');
+        $localEnabled = $prefs->getBool('autosave', false);
+        // Keep the historical behavior for users who have not saved the new
+        // independent remote-save preference yet.
+        $remoteEnabled = $prefs->getBool('autosave_remote') ?? $localEnabled;
+        if (!$localEnabled && !$remoteEnabled) {
             return '';
         }
 
-        $delay = App::auth()->prefs()->get('interface')->getInt('autosave_delay', false);
+        $delay = $prefs->getInt('autosave_delay', false);
         if ($delay < 5) {
             $delay = 30;
         }
@@ -43,20 +48,26 @@ class BackendBehaviors
         return
             App::backend()->page()->jsJson('autosave', [
                 'enabled' => true,
+                'local'   => $localEnabled,
+                'remote'  => $remoteEnabled,
                 'delay'   => $delay,
                 'blog'    => App::blog()->id(),
                 'msg'     => [
-                    'waiting'  => __('Autosave: waiting for first save...'),
-                    'saved'    => __('Autosave: last save at %s'),
-                    'saving'   => __('Autosave: saving...'),
-                    'network'  => __('Autosave: network error, changes kept locally and will be retried.'),
-                    'restored' => __('Autosave: local draft restored.'),
-                    'found'    => __('Autosave: unsaved local draft found (%s).'),
-                    'restore'  => __('Restore local version'),
-                    'discard'  => __('Keep server version'),
-                    'conflict' => __('Autosave: local draft conflicts with the current server version. Review before restoring.'),
-                    'expired'  => __('Autosave: session expired, local draft kept.'),
-                    'error'    => __('Autosave: save failed, local draft kept.'),
+                    'waiting'        => __('Autosave: waiting for first save...'),
+                    'saved'          => __('Autosave: last save at %s'),
+                    'saving'         => __('Autosave: saving...'),
+                    'localSaved'     => __('Autosave: local draft saved in this browser.'),
+                    'network'        => __('Autosave: network error, changes kept locally and will be retried.'),
+                    'networkNoLocal' => __('Autosave: network error; changes will be retried.'),
+                    'restored'       => __('Autosave: local draft restored.'),
+                    'found'          => __('Autosave: unsaved local draft found (%s).'),
+                    'restore'        => __('Restore local version'),
+                    'discard'        => __('Keep server version'),
+                    'conflict'       => __('Autosave: local draft conflicts with the current server version. Review before restoring.'),
+                    'expired'        => __('Autosave: session expired, local draft kept.'),
+                    'expiredNoLocal' => __('Autosave: session expired; changes are not stored locally.'),
+                    'error'          => __('Autosave: save failed, local draft kept.'),
+                    'errorNoLocal'   => __('Autosave: save failed; changes are not stored locally.'),
                 ],
             ]) .
             My::jsLoad('autosave.js');
@@ -74,8 +85,10 @@ class BackendBehaviors
                 $delay = 9999;
             }
 
-            App::auth()->prefs()->get('interface')->put('autosave', !empty($_POST['autosave_active']), App::userWorkspace()::WS_BOOL);
-            App::auth()->prefs()->get('interface')->put('autosave_delay', $delay, App::userWorkspace()::WS_INT);
+            $prefs = App::auth()->prefs()->get('interface');
+            $prefs->put('autosave', !empty($_POST['autosave_active']), App::userWorkspace()::WS_BOOL);
+            $prefs->put('autosave_remote', !empty($_POST['autosave_remote_active']), App::userWorkspace()::WS_BOOL);
+            $prefs->put('autosave_delay', $delay, App::userWorkspace()::WS_INT);
         } catch (Exception $exception) {
             App::error()->add($exception->getMessage());
         }
@@ -87,7 +100,10 @@ class BackendBehaviors
     {
         // Add fieldset for plugin options
 
-        $delay = App::auth()->prefs()->get('interface')->getInt('autosave_delay', false);
+        $prefs         = App::auth()->prefs()->get('interface');
+        $localEnabled  = $prefs->getBool('autosave', false);
+        $remoteEnabled = $prefs->getBool('autosave_remote') ?? $localEnabled;
+        $delay         = $prefs->getInt('autosave_delay', false);
         if ($delay < 5) {
             $delay = 30;
         }
@@ -96,15 +112,27 @@ class BackendBehaviors
             ->legend((new Legend(__('Autosave'))))
             ->fields([
                 (new Para())->items([
-                    (new Checkbox('autosave_active', App::auth()->prefs()->get('interface')->getBool('autosave', false)))
+                    (new Checkbox('autosave_active', $localEnabled))
                         ->value(1)
-                        ->label((new Label(__('Autosave entry during edition'), Label::INSIDE_TEXT_AFTER))),
+                        ->label(
+                            (new Label(__('Save local draft in this browser while editing'), Label::INSIDE_TEXT_AFTER))
+                        ),
+                ]),
+                (new Para())->items([
+                    (new Checkbox('autosave_remote_active', $remoteEnabled))
+                        ->value(1)
+                        ->label(
+                            (new Label(__('Automatically save changes to the server'), Label::INSIDE_TEXT_AFTER))
+                        ),
                 ]),
                 (new Para())->items([
                     (new Number('autosave_delay', 5, 9_999, $delay))
                         ->default(30)
                         ->label((new Label(__('Save every (in seconds, default: 30):'), Label::INSIDE_TEXT_BEFORE))),
                 ]),
+                (new Note())
+                    ->class('form-note')
+                    ->text(__('This interval is used only for saving to the server; drafts saved locally are saved continuously.')),
             ])
             ->render();
 

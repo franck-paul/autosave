@@ -4,10 +4,10 @@
 /**
  * Autosaves Dotclear's post and page editor form.
  *
- * Existing entries are saved by submitting the regular edit form in the
- * background. New entries are kept in localStorage only, so autosave cannot
- * accidentally create duplicate entries. A saved local draft is offered for
- * explicit restoration when it differs from the form currently loaded.
+ * Existing entries can be saved by submitting the regular edit form in the
+ * background. Local draft storage and remote saving are independently
+ * configurable. New entries are never submitted in the background, avoiding
+ * accidental duplicates.
  */
 dotclear.ready(() => {
   // Configuration is normally emitted before this script. Keep an early copy
@@ -100,9 +100,11 @@ dotclear.ready(() => {
     const postIdField = form.querySelector('#id');
     const postId =
       postIdField instanceof HTMLInputElement ? postIdField.value.trim() : '';
+    const localEnabled = config.local !== false;
+    const remoteEnabled = config.remote !== false;
     // Creating an entry remotely can produce duplicates; wait for its first
     // manual save before enabling background submissions.
-    const canRemoteSave = postId !== '';
+    const canRemoteSave = postId !== '' && remoteEnabled;
     const configuredDelay = Number(config.delay || 30);
     const delay = Math.max(
       5,
@@ -137,8 +139,10 @@ dotclear.ready(() => {
         waiting: 'Autosave: waiting for first save...',
         saved: 'Autosave: last save at %s',
         saving: 'Autosave: saving...',
+        localSaved: 'Autosave: local draft saved in this browser.',
         network:
           'Autosave: network error, changes kept locally and will be retried.',
+        networkNoLocal: 'Autosave: network error; changes will be retried.',
         restored: 'Autosave: local draft restored.',
         found: 'Autosave: unsaved local draft found (%s).',
         restore: 'Restore local version',
@@ -146,7 +150,10 @@ dotclear.ready(() => {
         conflict:
           'Autosave: local draft conflicts with the current server version. Review before restoring.',
         expired: 'Autosave: session expired, local draft kept.',
+        expiredNoLocal:
+          'Autosave: session expired; changes are not stored locally.',
         error: 'Autosave: save failed, local draft kept.',
+        errorNoLocal: 'Autosave: save failed; changes are not stored locally.',
       },
       config.msg || {},
     );
@@ -221,7 +228,7 @@ dotclear.ready(() => {
       bar.style.display = 'none';
       const restore = document.createElement('button');
       restore.type = 'button';
-      restore.className = 'button';
+      restore.className = 'button submit';
       restore.textContent = messages.restore;
       const discard = document.createElement('button');
       discard.type = 'button';
@@ -262,6 +269,7 @@ dotclear.ready(() => {
     // prevent the editor from being used. Records are scoped by the key above.
     const storage = {
       read(k) {
+        if (!localEnabled) return null;
         const storageKey = k || key;
         try {
           const raw = globalThis.localStorage?.getItem(storageKey);
@@ -273,6 +281,7 @@ dotclear.ready(() => {
         }
       },
       write(value, k) {
+        if (!localEnabled) return;
         const storageKey = k || key;
         try {
           globalThis.localStorage?.setItem(storageKey, JSON.stringify(value));
@@ -552,6 +561,7 @@ dotclear.ready(() => {
     };
 
     const saveLocal = (pending) => {
+      if (!localEnabled) return null;
       // `baseHash` distinguishes a local edit based on this server version from
       // one that may conflict with a newer version; `snapshotHash` detects an
       // unchanged draft on the next page load.
@@ -579,8 +589,10 @@ dotclear.ready(() => {
       globalThis.navigator && globalThis.navigator.onLine === false;
 
     const setStatusWaiting = () => {
-      if (!canRemoteSave) {
+      if (!postId && remoteEnabled) {
         status.set(messages.waiting, 'info');
+      } else {
+        status.set('', 'info');
       }
     };
 
@@ -611,7 +623,7 @@ dotclear.ready(() => {
         }
 
         // Keep local draft until remote save succeeds (or while offline).
-        saveLocal(isOffline() || state.saving);
+        saveLocal(canRemoteSave && (isOffline() || state.saving));
 
         if (!canRemoteSave) {
           status.set(messages.restored, 'success');
@@ -619,7 +631,10 @@ dotclear.ready(() => {
         }
 
         if (isOffline()) {
-          status.set(messages.network, 'warning');
+          status.set(
+            localEnabled ? messages.network : messages.networkNoLocal,
+            'warning',
+          );
           return;
         }
 
@@ -655,7 +670,10 @@ dotclear.ready(() => {
       if (isOffline()) {
         saveLocal(true);
         state.dirty = true;
-        status.set(messages.network, 'warning');
+        status.set(
+          localEnabled ? messages.network : messages.networkNoLocal,
+          'warning',
+        );
         return;
       }
 
@@ -701,7 +719,13 @@ dotclear.ready(() => {
           saveLocal(true);
           state.dirty = true;
           status.set(
-            redirectedToAuth ? messages.expired : messages.network,
+            redirectedToAuth
+              ? localEnabled
+                ? messages.expired
+                : messages.expiredNoLocal
+              : localEnabled
+                ? messages.network
+                : messages.networkNoLocal,
             redirectedToAuth ? 'error' : 'warning',
           );
           return;
@@ -710,7 +734,16 @@ dotclear.ready(() => {
         if (hasError || !hasForm) {
           saveLocal(true);
           state.dirty = true;
-          status.set(hasError ? messages.error : messages.network, 'warning');
+          status.set(
+            hasError
+              ? localEnabled
+                ? messages.error
+                : messages.errorNoLocal
+              : localEnabled
+                ? messages.network
+                : messages.networkNoLocal,
+            'warning',
+          );
           return;
         }
 
@@ -730,7 +763,10 @@ dotclear.ready(() => {
       } catch {
         saveLocal(true);
         state.dirty = true;
-        status.set(messages.network, 'warning');
+        status.set(
+          localEnabled ? messages.network : messages.networkNoLocal,
+          'warning',
+        );
       } finally {
         globalThis.clearTimeout(timeout);
         state.saving = false;
@@ -768,9 +804,11 @@ dotclear.ready(() => {
       if (state.dirty) {
         // Persist each observed edit locally; remote work is deferred to the
         // timer, except when an earlier request must be followed by a save.
-        saveLocal(isOffline() || state.saving);
-        if (!canRemoteSave) {
+        saveLocal(canRemoteSave && (isOffline() || state.saving));
+        if (!postId && remoteEnabled) {
           status.set(messages.waiting, 'info');
+        } else if (localEnabled && !remoteEnabled) {
+          status.set(messages.localSaved, 'info');
         }
         if (state.saving) {
           state.queued = true;
@@ -818,8 +856,7 @@ dotclear.ready(() => {
     form.addEventListener('change', onChange);
 
     globalThis.addEventListener('online', () => {
-      const record = storage.read();
-      if (record?.pending) {
+      if (canRemoteSave && state.dirty) {
         const snap = snapshot();
         if (snap !== state.base) {
           state.dirty = true;
@@ -832,13 +869,13 @@ dotclear.ready(() => {
       if (document.visibilityState === 'hidden') {
         const snap = snapshot();
         if (snap !== state.base) {
-          saveLocal(isOffline() || state.saving);
+          saveLocal(canRemoteSave && (isOffline() || state.saving));
         }
       }
     });
 
     if (!canRemoteSave) {
-      // New entry: keep local draft only, no remote autosave to avoid duplicate creation.
+      // Do not schedule requests for new entries or when remote saving is off.
       return;
     }
 

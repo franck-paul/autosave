@@ -1,5 +1,9 @@
 # Changelog
 
+## 7.2 — 2026-12-23
+
+- Independently manages local storage of drafts and backups to the server
+
 ## 7.1 — 2026-12-22
 
 - Added some documentation, JS code review
